@@ -4,10 +4,27 @@ import { db, auth, collection, getDocs, query, orderBy, limit, startAfter, doc, 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
 let currentBook = null; 
-let currentCommentBookId = null; // Moved to global scope
-let commentsUnsubscribe = null;  // Moved to global scope
+let currentCommentBookId = null;
+let commentsUnsubscribe = null;
 let currentlyOpenBookId = null;
+let lastFocusedBeforeModal = null;
+let lastFocusedBeforeComments = null;
 const publicationsCache = {}; // docId -> publication data, used by the text-poem reader
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function syncBodyScrollLock() {
+    const anyModalOpen = ['book-modal', 'text-reader-modal', 'comments-modal']
+        .some(id => document.getElementById(id)?.classList.contains('active'));
+    document.body.style.overflow = anyModalOpen ? 'hidden' : '';
+}
 
 // --- PAGINATION STATE (for scroll-loading the library) ---
 const PAGE_SIZE = 9;
@@ -26,7 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
     loadLibrary();
     setupModalControls();
     setupTextReaderControls();
-    setupCommentControls(); // Initialize comment buttons here!
+    setupCommentControls();
+    setupGlobalModalKeys();
 });
 
 // --- 1. FETCH & RENDER LIBRARY (now with scroll-based pagination) ---
@@ -44,8 +62,6 @@ async function loadLibrary() {
     `;
 
     // Handle a deep link (?book=xyz) by fetching that specific document directly.
-    // This has to be independent of pagination — the shared book might be far
-    // older than whatever the first scroll page happens to contain.
     const urlParams = new URLSearchParams(window.location.search);
     const sharedBookId = urlParams.get('book');
     if (sharedBookId) {
@@ -89,8 +105,7 @@ async function fetchPublicationsPage() {
     return snapshot;
 }
 
-// Renders a batch of publication docs into the grid (used for both the
-// initial load and every subsequent scroll-triggered page).
+// Renders a batch of publication docs into the grid.
 function renderBooks(docSnaps) {
     const grid = document.getElementById('library-grid');
 
@@ -100,24 +115,30 @@ function renderBooks(docSnaps) {
         publicationsCache[docId] = data;
         const isTextPoem = data.contentFormat === 'text';
 
-        const typeText = data.type ? data.type.charAt(0).toUpperCase() + data.type.slice(1) : "Publication";
-        const dateText = data.publishDate || "Unknown Date";
-        const defaultBg = data.type === 'magazine' ? 'linear-gradient(135deg, var(--elegant-gold), var(--royal-purple))' : 'linear-gradient(135deg, var(--royal-purple), var(--soft-amethyst))';
+        const rawTitle = data.title || "Untitled Publication";
+        const safeTitle = escapeHtml(rawTitle);
+        const typeText = escapeHtml(data.type ? data.type.charAt(0).toUpperCase() + data.type.slice(1) : "Publication");
+        const dateText = escapeHtml(data.publishDate || "Unknown Date");
+        const defaultBg = data.type === 'magazine'
+            ? 'linear-gradient(135deg, var(--elegant-gold), var(--royal-purple))'
+            : 'linear-gradient(135deg, var(--royal-purple), var(--soft-amethyst))';
 
-        const coverStyle = data.coverImageUrl ? `background: url('${data.coverImageUrl}') center/contain no-repeat; background-color: #f4f0f5;` : `background: ${defaultBg};`;
+        const coverStyle = data.coverImageUrl
+            ? `background: url('${encodeURI(data.coverImageUrl)}') center/contain no-repeat; background-color: #f4f0f5;`
+            : `background: ${defaultBg};`;
 
         const cardHtml = `
             <article class="library-card reveal delay-1 active">
                 <div class="library-cover" style="${coverStyle}"></div>
                 <div class="library-info">
-                    <h3 class="library-title">${data.title}</h3>
+                    <h3 class="library-title">${safeTitle}</h3>
                     <p class="library-date">Published: ${dateText}</p>
                     <p class="library-type">${typeText}${isTextPoem ? ' • ✍️ Written' : ''}</p>
 
                     <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-                        <button class="cta-button outline-cta full-width read-btn ripple-parent" style="flex: 1;" data-format="${isTextPoem ? 'text' : 'file'}" data-pdf="${data.documentUrl || ''}" data-id="${docId}">Read</button>
-                        <button class="cta-button outline-cta comment-btn ripple-parent" style="padding: 0.5rem 1rem;" data-id="${docId}" title="Comments">💬</button>
-                        <button class="cta-button outline-cta share-btn ripple-parent" style="padding: 0.5rem 1rem;" data-id="${docId}" title="Share this book">🔗</button>
+                        <button type="button" class="cta-button outline-cta full-width read-btn ripple-parent" style="flex: 1;" data-format="${isTextPoem ? 'text' : 'file'}" data-pdf="${escapeHtml(data.documentUrl || '')}" data-id="${escapeHtml(docId)}" aria-label="Read ${safeTitle}">Read</button>
+                        <button type="button" class="cta-button outline-cta comment-btn ripple-parent" style="padding: 0.5rem 1rem;" data-id="${escapeHtml(docId)}" title="Comments" aria-label="Comments for ${safeTitle}">💬</button>
+                        <button type="button" class="cta-button outline-cta share-btn ripple-parent" style="padding: 0.5rem 1rem;" data-id="${escapeHtml(docId)}" title="Share this book" aria-label="Share ${safeTitle}">🔗</button>
                     </div>
                 </div>
             </article>
@@ -126,8 +147,7 @@ function renderBooks(docSnaps) {
     });
 }
 
-// Sets up (or re-verifies) the sentinel element + IntersectionObserver that
-// triggers loading the next page as the user scrolls near the bottom of the grid.
+// Sets up the sentinel element + IntersectionObserver for scroll pagination.
 function setupScrollObserver(grid) {
     let sentinel = document.getElementById('library-scroll-sentinel');
     if (!sentinel) {
@@ -155,12 +175,12 @@ function setupScrollObserver(grid) {
                 await loadNextPage(sentinel);
             }
         });
-    }, { rootMargin: '400px' }); // start loading a bit before it's actually on-screen
+    }, { rootMargin: '400px' });
 
     scrollObserver.observe(sentinel);
 }
 
-// Fetches and renders the next page, called when the sentinel scrolls into view.
+// Fetches and renders the next page when the sentinel scrolls into view.
 async function loadNextPage(sentinel) {
     if (isFetchingPage || allBooksLoaded) return;
     isFetchingPage = true;
@@ -188,8 +208,7 @@ async function loadNextPage(sentinel) {
     }
 }
 
-// Fetches one specific publication directly by ID (for ?book= deep links),
-// independent of whatever page of the library has been scrolled into view.
+// Fetches one specific publication directly by ID (for ?book= deep links).
 async function openSharedBookById(bookId) {
     try {
         const docSnap = await getDoc(doc(db, "publications", bookId));
@@ -211,14 +230,14 @@ async function openSharedBookById(bookId) {
     }
 }
 
-// Event delegation for Read/Share buttons — attached once, works for every
-// card rendered now or later via scroll pagination, no re-binding needed.
+// Event delegation for Read/Share buttons
 function setupLibraryGridDelegation() {
     const grid = document.getElementById('library-grid');
 
     grid.addEventListener('click', (e) => {
         const readBtn = e.target.closest('.read-btn');
         if (readBtn) {
+            lastFocusedBeforeModal = readBtn;
             const bookId = readBtn.getAttribute('data-id');
             const format = readBtn.getAttribute('data-format');
 
@@ -240,7 +259,7 @@ function setupLibraryGridDelegation() {
 }
 
 async function handleShareClick(btnEl, bookId) {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?book=${bookId}`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?book=${encodeURIComponent(bookId)}`;
 
     if (navigator.share) {
         try {
@@ -249,14 +268,19 @@ async function handleShareClick(btnEl, bookId) {
                 text: 'Read this publication on Priyanka Pravah!',
                 url: shareUrl
             });
+            return;
         } catch (err) {
-            console.log("User cancelled share");
+            if (err && err.name === 'AbortError') return;
         }
-    } else {
-        navigator.clipboard.writeText(shareUrl);
+    }
+
+    try {
+        await navigator.clipboard.writeText(shareUrl);
         const originalText = btnEl.innerText;
         btnEl.innerText = "✓ Copied";
-        setTimeout(() => btnEl.innerText = originalText, 2000);
+        setTimeout(() => { btnEl.innerText = originalText; }, 2000);
+    } catch (err) {
+        window.prompt("Copy this link to share:", shareUrl);
     }
 }
 
@@ -266,17 +290,24 @@ async function openBookViewer(pdfUrl, bookId) {
     const modal = document.getElementById('book-modal');
     const loadingScreen = document.getElementById('book-loading');
     const controls = document.getElementById('book-controls');
-    
     const flipbookWrapper = document.querySelector('.flipbook-container');
 
     modal.classList.add('active');
-    document.body.style.overflow = 'hidden'; 
-    
+    syncBodyScrollLock();
+
+    const url = new URL(window.location);
+    url.searchParams.set('book', bookId);
+    window.history.replaceState({}, '', url);
+
     flipbookWrapper.innerHTML = '<div id="flipbook"></div>';
-    const flipbookContainer = document.getElementById('flipbook'); 
+    const flipbookContainer = document.getElementById('flipbook');
 
     controls.style.display = 'none';
     loadingScreen.style.display = 'block';
+    loadingScreen.innerHTML = `
+        <div class="spinner"></div>
+        <p>Binding pages... please wait.</p>
+    `;
 
     try {
         const loadingTask = pdfjsLib.getDocument(pdfUrl);
@@ -292,7 +323,7 @@ async function openBookViewer(pdfUrl, bookId) {
         for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
             const pageDiv = document.createElement('div');
             pageDiv.className = 'page';
-            pageDiv.style.backgroundColor = '#fcfcfc'; 
+            pageDiv.style.backgroundColor = '#fcfcfc';
 
             const loader = document.createElement('div');
             loader.className = 'lazy-loader';
@@ -317,30 +348,36 @@ async function openBookViewer(pdfUrl, bookId) {
 
         loadingScreen.style.display = 'none';
         controls.style.display = 'flex';
+        document.getElementById('page-counter').innerText = `Page 1 of ${totalPages}`;
+
+        const availH = Math.max(360, Math.min(820, window.innerHeight - 150));
+        const availW = Math.min(960, Math.floor(window.innerWidth * 0.9), Math.floor((availH * 4) / 3));
+        flipbookContainer.style.maxWidth = `${availW}px`;
+        flipbookContainer.style.height = `${availH}px`;
 
         currentBook = new St.PageFlip(flipbookContainer, {
-            width: 400, 
-            height: 600, 
+            width: 400,
+            height: 600,
             size: "stretch",
-            minWidth: 315,
-            maxWidth: 1000,
-            minHeight: 420,
-            maxHeight: 1350,
-            showCover: true, 
-            maxShadowOpacity: 0.5, 
+            minWidth: 280,
+            maxWidth: availW,
+            minHeight: 380,
+            maxHeight: availH,
+            showCover: true,
+            maxShadowOpacity: 0.5,
             showPageCorners: true,
-            disableFlipByClick: false 
+            disableFlipByClick: false
         });
 
         currentBook.loadFromHTML(flipbookContainer.querySelectorAll('.page'));
 
         async function renderLazyPages(currentIndex) {
-            const startPage = Math.max(1, currentIndex - 1); 
-            const endPage = Math.min(totalPages, currentIndex + 4); 
+            const startPage = Math.max(1, currentIndex - 1);
+            const endPage = Math.min(totalPages, currentIndex + 4);
 
             for (let i = startPage; i <= endPage; i++) {
-                if (renderedPages.has(i)) continue; 
-                renderedPages.add(i); 
+                if (renderedPages.has(i)) continue;
+                renderedPages.add(i);
 
                 try {
                     const page = await pdf.getPage(i);
@@ -353,13 +390,13 @@ async function openBookViewer(pdfUrl, bookId) {
                     canvas.width = viewport.width;
 
                     await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-                    
+
                     const loader = canvas.parentElement.querySelector('.lazy-loader');
                     if (loader) loader.style.display = 'none';
 
-                } catch(err) {
+                } catch (err) {
                     console.error(`Failed to load page ${i}`, err);
-                    renderedPages.delete(i); 
+                    renderedPages.delete(i);
                 }
             }
         }
@@ -367,15 +404,51 @@ async function openBookViewer(pdfUrl, bookId) {
         renderLazyPages(0);
 
         currentBook.on('flip', (e) => {
-            document.getElementById('page-counter').innerText = `Page ${e.data + 1} of ${totalPages}`;
-            flipSound.currentTime = 0; 
-            flipSound.play().catch(err => console.log("Audio play blocked", err));
-            renderLazyPages(e.data); 
+            const pageIndex = Math.min(totalPages, e.data + 1);
+            document.getElementById('page-counter').innerText = `Page ${pageIndex} of ${totalPages}`;
+            flipSound.currentTime = 0;
+            flipSound.play().catch(() => {});
+            renderLazyPages(e.data);
         });
+
+        document.getElementById('close-book').focus();
 
     } catch (error) {
         console.error("Error generating book:", error);
         loadingScreen.innerHTML = '<p style="color: #ff4d4d;">Failed to load the document. It might be corrupted or blocking access.</p>';
+    }
+}
+
+function closeBookViewer() {
+    const modal = document.getElementById('book-modal');
+    const flipbookWrapper = document.querySelector('.flipbook-container');
+    if (!modal || !modal.classList.contains('active')) return;
+
+    modal.classList.remove('active');
+    syncBodyScrollLock();
+
+    if (currentBook) {
+        currentBook.destroy();
+        currentBook = null;
+    }
+
+    flipbookWrapper.innerHTML = '';
+    flipbookWrapper.style.maxWidth = '';
+    flipbookWrapper.style.height = '';
+
+    document.getElementById('book-loading').innerHTML = `
+        <div class="spinner"></div>
+        <p>Binding pages... please wait.</p>
+    `;
+    document.getElementById('page-counter').innerText = `Page 1`;
+
+    const url = new URL(window.location);
+    url.searchParams.delete('book');
+    window.history.replaceState({}, '', url);
+
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+        lastFocusedBeforeModal.focus();
+        lastFocusedBeforeModal = null;
     }
 }
 
@@ -387,33 +460,49 @@ function openTextReader(text, title, bookId) {
     const bodyEl = document.getElementById('text-reader-body');
 
     titleEl.innerText = title || 'Poem';
-    // Using innerText (not innerHTML) keeps it as plain, safe text while
-    // CSS white-space: pre-wrap preserves the poem's line breaks.
     bodyEl.innerText = text || '';
     bodyEl.scrollTop = 0;
 
     modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+    syncBodyScrollLock();
 
     const url = new URL(window.location);
     url.searchParams.set('book', bookId);
     window.history.replaceState({}, '', url);
+
+    document.getElementById('close-text-reader').focus();
+}
+
+function closeTextReader() {
+    const modal = document.getElementById('text-reader-modal');
+    if (!modal || !modal.classList.contains('active')) return;
+
+    modal.classList.remove('active');
+    syncBodyScrollLock();
+
+    const url = new URL(window.location);
+    url.searchParams.delete('book');
+    window.history.replaceState({}, '', url);
+
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+        lastFocusedBeforeModal.focus();
+        lastFocusedBeforeModal = null;
+    }
 }
 
 function setupTextReaderControls() {
     const modal = document.getElementById('text-reader-modal');
 
-    document.getElementById('close-text-reader').addEventListener('click', () => {
-        modal.classList.remove('active');
-        document.body.style.overflow = 'auto';
+    document.getElementById('close-text-reader').addEventListener('click', closeTextReader);
 
-        const url = new URL(window.location);
-        url.searchParams.delete('book');
-        window.history.replaceState({}, '', url);
+    // Clicking dark backdrop closes modal
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeTextReader();
     });
 
-    document.getElementById('text-reader-comment-btn').addEventListener('click', () => {
+    document.getElementById('text-reader-comment-btn').addEventListener('click', (e) => {
         if (currentlyOpenBookId) {
+            lastFocusedBeforeComments = e.currentTarget;
             currentCommentBookId = currentlyOpenBookId;
             openCommentsModal(currentlyOpenBookId);
         }
@@ -421,53 +510,22 @@ function setupTextReaderControls() {
 
     document.getElementById('text-reader-share-btn').addEventListener('click', async () => {
         if (!currentlyOpenBookId) return;
-        const shareUrl = `${window.location.origin}${window.location.pathname}?book=${currentlyOpenBookId}`;
         const btn = document.getElementById('text-reader-share-btn');
-
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: 'Priyanka Pravah',
-                    text: 'Read this poem on Priyanka Pravah!',
-                    url: shareUrl
-                });
-            } catch (err) {
-                console.log("User cancelled share");
-            }
-        } else {
-            navigator.clipboard.writeText(shareUrl);
-            const originalText = btn.innerText;
-            btn.innerText = "✓ Copied";
-            setTimeout(() => btn.innerText = originalText, 2000);
-        }
+        await handleShareClick(btn, currentlyOpenBookId);
     });
 }
 
 // --- 3. MODAL CONTROLS (Close, Next, Prev) ---
 function setupModalControls() {
     const modal = document.getElementById('book-modal');
-    const flipbookWrapper = document.querySelector('.flipbook-container');
-    
-    document.getElementById('close-book').addEventListener('click', () => {
-        modal.classList.remove('active');
-        document.body.style.overflow = 'auto'; 
-        
-        if (currentBook) {
-            currentBook.destroy(); 
-            currentBook = null;
-        }
 
-        flipbookWrapper.innerHTML = '';
-        
-        document.getElementById('book-loading').innerHTML = `
-            <div class="spinner"></div>
-            <p>Binding pages... please wait.</p>
-        `;
-        document.getElementById('page-counter').innerText = `Page 1`;
-        
-        const url = new URL(window.location);
-        url.searchParams.delete('book');
-        window.history.replaceState({}, '', url);
+    document.getElementById('close-book').addEventListener('click', closeBookViewer);
+
+    // Clicking outside the flipbook and controls closes the viewer
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.classList.contains('flipbook-container')) {
+            closeBookViewer();
+        }
     });
 
     document.getElementById('next-page').addEventListener('click', () => {
@@ -477,51 +535,94 @@ function setupModalControls() {
     document.getElementById('prev-page').addEventListener('click', () => {
         if (currentBook) currentBook.flipPrev();
     });
-    // --- UPDATED: IN-BOOK COMMENT LISTENER ---
-    document.getElementById('in-book-comment-btn').addEventListener('click', () => {
-        
-        // Grab the ID from our memory instead of the URL
+
+    document.getElementById('in-book-comment-btn').addEventListener('click', (e) => {
         if (currentlyOpenBookId) {
+            lastFocusedBeforeComments = e.currentTarget;
             currentCommentBookId = currentlyOpenBookId;
             openCommentsModal(currentlyOpenBookId);
         } else {
             console.error("No book ID found to comment on!");
         }
     });
-} // <-- THIS CLOSING BRACKET WAS THE CULPRIT BEFORE! It is now properly closing the book controls.
+}
+
+function setupGlobalModalKeys() {
+    document.addEventListener('keydown', (e) => {
+        const commentsModal = document.getElementById('comments-modal');
+        const textModal = document.getElementById('text-reader-modal');
+        const bookModal = document.getElementById('book-modal');
+
+        if (e.key === 'Escape') {
+            if (commentsModal?.classList.contains('active')) {
+                closeCommentsModal();
+                return;
+            }
+            if (textModal?.classList.contains('active')) {
+                closeTextReader();
+                return;
+            }
+            if (bookModal?.classList.contains('active')) {
+                closeBookViewer();
+                return;
+            }
+        }
+
+        if (bookModal?.classList.contains('active') && !commentsModal?.classList.contains('active')) {
+            if (e.key === 'ArrowRight' && currentBook) {
+                currentBook.flipNext();
+            } else if (e.key === 'ArrowLeft' && currentBook) {
+                currentBook.flipPrev();
+            }
+        }
+    });
+}
 
 // =========================================
-// 🚀 COMMENTS SYSTEM 
+// COMMENTS SYSTEM
 // =========================================
+function closeCommentsModal() {
+    const modal = document.getElementById('comments-modal');
+    if (!modal || !modal.classList.contains('active')) return;
+    modal.classList.remove('active');
+    syncBodyScrollLock();
+    if (commentsUnsubscribe) {
+        commentsUnsubscribe();
+        commentsUnsubscribe = null;
+    }
+    if (lastFocusedBeforeComments && typeof lastFocusedBeforeComments.focus === 'function') {
+        lastFocusedBeforeComments.focus();
+        lastFocusedBeforeComments = null;
+    }
+}
+
 function setupCommentControls() {
-    // Attach listener to open comments (Event Delegation allows it to work on newly loaded cards)
+    const modal = document.getElementById('comments-modal');
+
     document.getElementById('library-grid').addEventListener('click', (e) => {
         const commentBtn = e.target.closest('.comment-btn');
         if (commentBtn) {
+            lastFocusedBeforeComments = commentBtn;
             currentCommentBookId = commentBtn.getAttribute('data-id');
             openCommentsModal(currentCommentBookId);
         }
     });
 
-    // Close Comments Modal
-    document.getElementById('close-comments').addEventListener('click', () => {
-        document.getElementById('comments-modal').classList.remove('active');
-        if (commentsUnsubscribe) {
-            commentsUnsubscribe(); // Stop downloading comments to save bandwidth when closed
-        }
+    document.getElementById('close-comments').addEventListener('click', closeCommentsModal);
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeCommentsModal();
     });
 
-    // Submit Comment
     document.getElementById('submit-comment').addEventListener('click', async () => {
         const textInput = document.getElementById('comment-text');
         const text = textInput.value.trim();
-        
+
         if (!text || !currentCommentBookId) return;
 
-        // Check if user is logged in
-        let authorName = "Unknown";
+        let authorName = "Guest";
         if (auth && auth.currentUser) {
-            authorName = auth.currentUser.displayName || auth.currentUser.email.split('@')[0];
+            authorName = auth.currentUser.displayName || auth.currentUser.email?.split('@')[0] || "Reader";
         }
 
         const submitBtn = document.getElementById('submit-comment');
@@ -529,13 +630,12 @@ function setupCommentControls() {
         submitBtn.disabled = true;
 
         try {
-            // Save inside a subcollection: publications -> [bookId] -> comments
             await addDoc(collection(db, `publications/${currentCommentBookId}/comments`), {
                 text: text,
                 author: authorName,
                 timestamp: serverTimestamp()
             });
-            textInput.value = ''; // Clear the box
+            textInput.value = '';
         } catch (error) {
             console.error("Error posting comment:", error);
             alert("Failed to post comment. Check your connection.");
@@ -546,22 +646,44 @@ function setupCommentControls() {
     });
 }
 
+function syncCommentsAuthHint() {
+    const hint = document.getElementById('comments-auth-hint');
+    if (!hint) return;
+    if (auth && auth.currentUser) {
+        const displayName = escapeHtml(auth.currentUser.displayName || auth.currentUser.email?.split('@')[0] || 'Reader');
+        hint.innerHTML = `<span>Posting as <strong>${displayName}</strong></span>`;
+    } else {
+        hint.innerHTML = `<span>Posting as Guest</span><a href="/login/" id="comments-signin-link">Sign in to post with your name</a>`;
+        const link = document.getElementById('comments-signin-link');
+        if (link) {
+            link.addEventListener('click', () => {
+                sessionStorage.setItem('intendedPath', window.location.pathname + window.location.search);
+            });
+        }
+    }
+}
+
 // Fetch and display comments in real-time
 function openCommentsModal(bookId) {
     const modal = document.getElementById('comments-modal');
     const list = document.getElementById('comments-list');
-    
+
+    if (commentsUnsubscribe) {
+        commentsUnsubscribe();
+        commentsUnsubscribe = null;
+    }
+
+    syncCommentsAuthHint();
     modal.classList.add('active');
+    syncBodyScrollLock();
     list.innerHTML = '<p style="text-align:center; color:#888;">Loading people\'s thoughts...</p>';
 
-    // Reference the specific book's comment subcollection
     const commentsRef = collection(db, `publications/${bookId}/comments`);
-    const q = query(commentsRef, orderBy('timestamp', 'asc')); // Oldest at the top, newest at the bottom
+    const q = query(commentsRef, orderBy('timestamp', 'asc'));
 
-    // onSnapshot listens for real-time changes instantly!
     commentsUnsubscribe = onSnapshot(q, (snapshot) => {
-        list.innerHTML = ''; // Clear loading text
-        
+        list.innerHTML = '';
+
         if (snapshot.empty) {
             list.innerHTML = '<p style="text-align:center; color:#888; margin-top:2rem;">Be the first to share your experience!</p>';
             return;
@@ -569,25 +691,25 @@ function openCommentsModal(bookId) {
 
         snapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            
-            // Format the timestamp nicely
+
             let timeString = "Just now";
             if (data.timestamp) {
                 const date = data.timestamp.toDate();
-                timeString = date.toLocaleDateString() + ' at ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                timeString = date.toLocaleDateString() + ' at ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             }
 
             const commentHtml = `
                 <div class="comment-item">
-                    <div class="comment-author">${data.author}</div>
-                    <span class="comment-date">${timeString}</span>
-                    <div class="comment-body">${data.text}</div>
+                    <div class="comment-author">${escapeHtml(data.author || 'Reader')}</div>
+                    <span class="comment-date">${escapeHtml(timeString)}</span>
+                    <div class="comment-body">${escapeHtml(data.text || '')}</div>
                 </div>
             `;
             list.insertAdjacentHTML('beforeend', commentHtml);
         });
 
-        // Auto-scroll to the very bottom to see the newest comment
         list.scrollTop = list.scrollHeight;
     });
+
+    document.getElementById('comment-text')?.focus();
 }

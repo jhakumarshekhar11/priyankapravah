@@ -32,12 +32,12 @@ async function updateFooterPublications() {
             const docId = docSnap.id;
             const title = data.title || "Untitled Publication";
             
-            // Build the deep link that automatically opens the book in the reader!
-            const readLink = `/rcorner/index.html?book=${docId}`; 
-
-            // Create the list item and inject it
+            // Create the list item and inject it safely
             const li = document.createElement('li');
-            li.innerHTML = `<a href="${readLink}">${title}</a>`;
+            const a = document.createElement('a');
+            a.href = `/rcorner/index.html?book=${encodeURIComponent(docId)}`;
+            a.textContent = title;
+            li.appendChild(a);
             pubList.appendChild(li);
         });
 

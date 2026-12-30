@@ -15,13 +15,13 @@
     <meta property="og:url" content="https://priyankapravah.live/">
     <meta property="og:title" content="Priyanka Pravah | Original Poetry & Publications">
     <meta property="og:description" content="Explore the literary world of Priyanka Pravah. Read original Hindi poetry and exclusive digital publications.">
-    <meta property="og:image" content="https://priyankapravah.live/logo.jpeg"> 
+    <meta property="og:image" content="https://priyankapravah.live/assets/logo.jpeg"> 
 
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="https://priyankapravah.live/">
     <meta property="twitter:title" content="Priyanka Pravah | Original Poetry & Publications">
     <meta property="twitter:description" content="Explore the literary world of Priyanka Pravah. Read original Hindi poetry and exclusive digital publications.">
-    <meta property="twitter:image" content="https://priyankapravah.live/logo.jpeg">
+    <meta property="twitter:image" content="https://priyankapravah.live/assets/logo.jpeg">
     <link rel="stylesheet" href="/style.css">
     <script src="/ui-mode.js"></script>
     <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
@@ -29,7 +29,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
 
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-icon-180x180.png">
     <link
         href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:wght@300;400;500;600&display=swap"
         rel="stylesheet">
@@ -48,16 +48,15 @@
 
     <nav class="navbar">
         <div class="nav-container">
-            <a href="https://priyankapravah.live/" class="brand-logo">
+            <a href="/" class="brand-logo">
                 <span class="brand-primary">Priyanka</span><span class="brand-secondary">Pravah</span>
             </a>
 
-            <input type="checkbox" id="nav-toggle" class="nav-toggle">
-            <label for="nav-toggle" class="nav-toggle-label">
+            <button type="button" class="nav-toggle-label" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
                 <span></span>
-            </label>
+            </button>
 
-            <ul class="nav-links">
+            <ul class="nav-links" id="primary-nav">
                 <li><a href="/about/">About</a></li>
                 <li><a href="/rcorner/" class="active">Reading Corner</a></li>
                 <li id="nav-admin" class="hidden"><a href="/admin/">Admin</a></li>
@@ -84,8 +83,8 @@
         </div>
     </section>
 
-    <div class="book-modal-overlay" id="book-modal">
-        <button class="close-book-btn" id="close-book">&times;</button>
+    <div class="book-modal-overlay" id="book-modal" role="dialog" aria-modal="true" aria-label="Publication Reader">
+        <button type="button" class="close-book-btn" id="close-book" aria-label="Close publication reader">&times;</button>
 
         <div class="book-loading-screen" id="book-loading">
             <div class="spinner"></div>
@@ -97,11 +96,11 @@
         </div>
 
         <div class="book-controls" id="book-controls">
-        <button id="prev-page" class="cta-button outline-cta">Prev</button>
+        <button type="button" id="prev-page" class="cta-button outline-cta">Prev</button>
         <span id="page-counter">Page 1</span>
-        <button id="next-page" class="cta-button outline-cta">Next</button>
+        <button type="button" id="next-page" class="cta-button outline-cta">Next</button>
         
-        <button id="in-book-comment-btn" class="cta-button secondary-cta" style="margin-left: 1.5rem; padding: 0.5rem 1.2rem;">💬 Comment</button>
+        <button type="button" id="in-book-comment-btn" class="cta-button secondary-cta">💬 Comment</button>
     </div>
     </div>
     
@@ -116,33 +115,34 @@
                 </div>
                 
                 <div class="footer-group">
-    <h4>Latest Publications</h4>
-    <ul id="footer-latest-pubs">
-        <li><a href="#">Loading...</a></li>
-    </ul>
-</div>
+                    <h4>Latest Publications</h4>
+                    <ul id="footer-latest-pubs">
+                        <li><a href="#">Loading...</a></li>
+                    </ul>
+                </div>
                     
-                    <div class="footer-group">
-                        <h4>Quick Links</h4>
-                        <ul>
-                            <li><a href="https://priyankapravah.live/">Home</a></li>
-                            <li><a href="/about/">About the Author</a></li>
-                            <li><a href="/rcorner/">Reading Corner</a></li>
-                        </ul>
-                    </div>
+                <div class="footer-group">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/about/">About the Author</a></li>
+                        <li><a href="/rcorner/">Reading Corner</a></li>
+                        <li><a href="/privacypolicy/">Privacy Policy</a></li>
+                        <li><a href="/terms/">Terms of Service</a></li>
+                    </ul>
                 </div>
             </div>
 
             <div class="footer-right">
                 <h4>Connect</h4>
                 <div class="social-icons">
-                    <a href="https://www.facebook.com/share/1B7LWCbGLV/" class="social-icon" title="Facebook">
+                    <a href="https://www.facebook.com/share/1B7LWCbGLV/" class="social-icon" title="Facebook" aria-label="Facebook">
                         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
                     </a>
-                    <a href="https://www.instagram.com/parwazpublications_1?igsh=aXZwMnU2bTFwM3N6" class="social-icon" title="Instagram">
+                    <a href="https://www.instagram.com/parwazpublications_1?igsh=aXZwMnU2bTFwM3N6" class="social-icon" title="Instagram" aria-label="Instagram">
                         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
                     </a>
-                    <a href="https://chat.whatsapp.com/BrUJeICtbyjE7dLFikLbi4?mlu=0&s=cl&p=a" class="social-icon" title="WhatsApp">
+                    <a href="https://chat.whatsapp.com/BrUJeICtbyjE7dLFikLbi4?mlu=0&s=cl&p=a" class="social-icon" title="WhatsApp" aria-label="WhatsApp">
                         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                     </a>
                 </div>
@@ -176,35 +176,37 @@
     </script>
 <script type="module" src="/footer.js"></script>
 
-    <div class="text-reader-overlay" id="text-reader-modal">
+    <div class="text-reader-overlay" id="text-reader-modal" role="dialog" aria-modal="true" aria-labelledby="text-reader-title">
         <div class="text-reader-content">
             <div class="text-reader-header">
                 <h3 id="text-reader-title"></h3>
-                <button id="close-text-reader" class="close-btn">&times;</button>
+                <button type="button" id="close-text-reader" class="close-btn" aria-label="Close poem reader">&times;</button>
             </div>
 
             <div class="text-reader-body" id="text-reader-body"></div>
 
             <div class="text-reader-footer">
-                <button id="text-reader-comment-btn" class="cta-button secondary-cta" style="padding: 0.5rem 1.2rem;">💬 Comment</button>
-                <button id="text-reader-share-btn" class="cta-button outline-cta" style="padding: 0.5rem 1.2rem;">🔗 Share</button>
+                <button type="button" id="text-reader-comment-btn" class="cta-button secondary-cta" style="margin-top: 0; padding: 0.5rem 1.2rem;">💬 Comment</button>
+                <button type="button" id="text-reader-share-btn" class="cta-button outline-cta" style="margin-top: 0; padding: 0.5rem 1.2rem;">🔗 Share</button>
             </div>
         </div>
     </div>
 
-    <div class="comments-modal-overlay" id="comments-modal">
+    <div class="comments-modal-overlay" id="comments-modal" role="dialog" aria-modal="true" aria-labelledby="comments-modal-title">
         <div class="comments-modal-content">
             <div class="comments-header">
-                <h3>Reader Experiences</h3>
-                <button id="close-comments" class="close-btn">&times;</button>
+                <h3 id="comments-modal-title">Reader Experiences</h3>
+                <button type="button" id="close-comments" class="close-btn" aria-label="Close comments">&times;</button>
             </div>
             
             <div class="comments-list" id="comments-list">
                 </div>
             
+            <div class="comments-auth-hint" id="comments-auth-hint"></div>
+
             <div class="comments-input-area">
-                <textarea id="comment-text" placeholder="Share your thoughts..."></textarea>
-                <button id="submit-comment" class="cta-button primary-cta ripple-parent">Post</button>
+                <textarea id="comment-text" placeholder="Share your thoughts..." aria-label="Write a comment"></textarea>
+                <button type="button" id="submit-comment" class="cta-button primary-cta ripple-parent">Post</button>
             </div>
         </div>
     </div>

@@ -1,4 +1,4 @@
-import { auth, signOut, onAuthStateChanged, googleProvider, signInWithPopup, signInWithCredential } from '../firebaseconfig.js';
+import { auth, signOut, onAuthStateChanged, googleProvider, signInWithPopup, signInWithCredential } from '/firebaseconfig.js';
 // NOTE: We need GoogleAuthProvider specifically to format the credential
 import { GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentPath = window.location.pathname;
         const isAuthPage = currentPath.includes('/login') || currentPath.includes('/signup');
         const isAdminPage = currentPath.includes('/admin');
+        const isLegalPage = currentPath.includes('/privacypolicy') || currentPath.includes('/terms');
 
         if (user) {
             // --- USER IS SIGNED IN ---
@@ -74,21 +75,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (navLogout) navLogout.classList.add('hidden');
             if (navAdmin) navAdmin.classList.add('hidden');
 
-            // --- TRIGGER ONE TAP SIGN-IN ---
-            // We wait a brief moment to ensure the Google script loaded via HTML is ready
-            setTimeout(() => {
-                if (window.google && window.google.accounts && window.google.accounts.id) {
-                    window.google.accounts.id.initialize({
-                        client_id: GOOGLE_CLIENT_ID,
-                        callback: handleOneTapResponse,
-                        auto_select: false, // Prevents auto-login loop if they explicitly sign out
-                        cancel_on_tap_outside: false
-                    });
-                    
-                    // Display the prompt
-                    window.google.accounts.id.prompt();
-                }
-            }, 1000);
+            // --- TRIGGER ONE TAP SIGN-IN (once per session, skip auth/legal pages) ---
+            const alreadyPrompted = sessionStorage.getItem('pp_onetap_prompted');
+            if (!isAuthPage && !isLegalPage && !alreadyPrompted) {
+                setTimeout(() => {
+                    if (window.google && window.google.accounts && window.google.accounts.id) {
+                        sessionStorage.setItem('pp_onetap_prompted', '1');
+                        window.google.accounts.id.initialize({
+                            client_id: GOOGLE_CLIENT_ID,
+                            callback: handleOneTapResponse,
+                            auto_select: false,
+                            cancel_on_tap_outside: true
+                        });
+                        window.google.accounts.id.prompt();
+                    }
+                }, 1000);
+            }
         }
     });
 

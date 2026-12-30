@@ -10,6 +10,25 @@ let editingDocId = null;
 let existingCoverUrl = "";
 let existingDocUrl = "";
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function resetDropZones() {
+    document.querySelectorAll('.file-drop-zone').forEach(zone => {
+        zone.style.borderColor = '';
+        zone.classList.remove('drag-over');
+        const label = zone.dataset.defaultLabel === 'image' ? 'image' : 'file';
+        const p = zone.querySelector('p');
+        if (p) p.innerHTML = `Drag &amp; drop ${label} here or <span>browse</span>`;
+    });
+}
+
 // --- TOAST & MODAL LOGIC ---
 function showToast(message, type = 'default') {
     let container = document.getElementById('toast-container');
@@ -32,14 +51,17 @@ function showToast(message, type = 'default') {
 function showConfirmModal(title, message, onConfirm) {
     const overlay = document.createElement('div');
     overlay.className = 'confirm-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'confirm-modal-title');
     
     overlay.innerHTML = `
         <div class="confirm-modal">
-            <h3>${title}</h3>
-            <p>${message}</p>
+            <h3 id="confirm-modal-title">${escapeHtml(title)}</h3>
+            <p>${escapeHtml(message)}</p>
             <div class="modal-actions">
-                <button class="modal-btn btn-cancel" id="cancel-btn">Cancel</button>
-                <button class="modal-btn btn-confirm-delete" id="confirm-btn">Yes, Delete</button>
+                <button type="button" class="modal-btn btn-cancel" id="cancel-btn">Cancel</button>
+                <button type="button" class="modal-btn btn-confirm-delete" id="confirm-btn">Yes, Delete</button>
             </div>
         </div>
     `;
@@ -47,16 +69,26 @@ function showConfirmModal(title, message, onConfirm) {
     document.body.appendChild(overlay);
     setTimeout(() => overlay.classList.add('active'), 10);
 
+    const onKeyDown = (e) => {
+        if (e.key === 'Escape') closeModal();
+    };
+
     const closeModal = () => {
+        document.removeEventListener('keydown', onKeyDown);
         overlay.classList.remove('active');
         setTimeout(() => overlay.remove(), 300);
     };
 
+    document.addEventListener('keydown', onKeyDown);
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal();
+    });
     document.getElementById('cancel-btn').addEventListener('click', closeModal);
     document.getElementById('confirm-btn').addEventListener('click', () => {
         onConfirm();
         closeModal();
     });
+    document.getElementById('cancel-btn').focus();
 }
 
 // --- FETCH RECENT UPLOADS LOGIC ---
@@ -89,27 +121,30 @@ async function loadRecentUploads() {
         querySnapshot.forEach((docSnap) => {
             const data = docSnap.data();
             const docId = docSnap.id;
-            const typeText = data.type ? data.type.charAt(0).toUpperCase() + data.type.slice(1) : "Unknown";
+            const rawTitle = data.title || 'Untitled';
+            const safeTitle = escapeHtml(rawTitle);
+            const typeText = escapeHtml(data.type ? data.type.charAt(0).toUpperCase() + data.type.slice(1) : "Unknown");
+            const dateText = escapeHtml(data.publishDate || '');
 
             // Hide anything after the first 4 items
             const hiddenClass = index >= 4 ? 'hidden-item' : '';
             
             // Use their cover image, or a blank placeholder if they didn't upload one
-            const coverSrc = data.coverImageUrl || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+            const coverSrc = data.coverImageUrl ? encodeURI(data.coverImageUrl) : 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 
             // ADDED: data-title attribute to make searching super fast
             const itemHtml = `
-                <div class="manage-item ${hiddenClass}" data-id="${docId}" data-title="${data.title.toLowerCase()}">
+                <div class="manage-item ${hiddenClass}" data-id="${escapeHtml(docId)}" data-title="${escapeHtml(rawTitle.toLowerCase())}">
                     <div class="manage-info">
-                        <img src="${coverSrc}" class="manage-thumb" alt="Cover">
+                        <img src="${coverSrc}" class="manage-thumb" alt="Cover for ${safeTitle}">
                         <div>
-                            <h4>${data.title}</h4>
-                            <p>${typeText}${data.contentFormat === 'text' ? ' ✍️' : ''} • ${data.publishDate}</p>
+                            <h4>${safeTitle}</h4>
+                            <p>${typeText}${data.contentFormat === 'text' ? ' ✍️' : ''} • ${dateText}</p>
                         </div>
                     </div>
                     <div class="manage-actions">
-                        <button class="action-btn edit-btn" title="Edit">✎</button>
-                        <button class="action-btn delete-btn" title="Delete">🗑</button>
+                        <button type="button" class="action-btn edit-btn" title="Edit" aria-label="Edit ${safeTitle}">✎</button>
+                        <button type="button" class="action-btn delete-btn" title="Delete" aria-label="Delete ${safeTitle}">🗑</button>
                     </div>
                 </div>
             `;
@@ -217,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const targetId = item.dataset.id;
 
         // DELETE LOGIC
-        if (e.target.classList.contains('delete-btn')) {
+        if (e.target.closest('.delete-btn')) {
             showConfirmModal(
                 "Delete Publication?", 
                 "Are you sure you want to delete this publication? This action cannot be undone.",
@@ -235,7 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // EDIT LOGIC
-        if (e.target.classList.contains('edit-btn')) {
+        if (e.target.closest('.edit-btn')) {
             try {
                 const docRef = doc(db, "publications", targetId);
                 const docSnap = await getDoc(docRef);
@@ -296,29 +331,32 @@ document.addEventListener('DOMContentLoaded', () => {
             formHeading.innerText = "Upload New Publication";
             submitBtn.innerText = "Publish to Reading Corner";
             cancelEditBtn.style.display = 'none'; 
-            
-            document.querySelectorAll('.file-drop-zone p').forEach(p => {
-                p.innerHTML = `Drag & drop file here or <span>browse</span>`;
-            });
-            document.querySelectorAll('.file-drop-zone').forEach(zone => {
-                zone.style.borderColor = '#ccc';
-            });
+            resetDropZones();
             updateFormatVisibility();
         });
     }
 
-    // Make File Inputs Interactive
+    // Make File Inputs Interactive (with drag-over highlight)
     const updateFileName = (inputElement) => {
         const dropZone = inputElement.closest('.file-drop-zone');
         const textElement = dropZone.querySelector('p');
-        
+
         inputElement.addEventListener('change', (e) => {
+            dropZone.classList.remove('drag-over');
             if (e.target.files.length > 0) {
-                const fileName = e.target.files[0].name;
+                const fileName = escapeHtml(e.target.files[0].name);
                 textElement.innerHTML = `Selected: <span style="color: var(--berry-magenta);">${fileName}</span>`;
                 dropZone.style.borderColor = 'var(--elegant-gold)';
             }
         });
+
+        dropZone.addEventListener('dragenter', () => dropZone.classList.add('drag-over'));
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', () => dropZone.classList.remove('drag-over'));
     };
 
     if(coverInput) updateFileName(coverInput);
@@ -356,7 +394,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Save original button state
-            const originalBtnText = submitBtn.innerText;
             const originalBg = submitBtn.style.background;
             
             submitBtn.classList.add('uploading');
@@ -364,7 +401,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             try {
                 // ==========================================
-                // 🛑 NEW DUPLICATE PREVENTION LOGIC
+                // DUPLICATE PREVENTION LOGIC
                 // ==========================================
                 submitBtn.innerText = "Checking library...";
 
@@ -483,13 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 existingDocUrl = "";
                 formHeading.innerText = "Upload New Publication";
                 if (cancelEditBtn) cancelEditBtn.style.display = 'none'; 
-                
-                document.querySelectorAll('.file-drop-zone p').forEach(p => {
-                    p.innerHTML = `Drag & drop file here or <span>browse</span>`;
-                });
-                document.querySelectorAll('.file-drop-zone').forEach(zone => {
-                    zone.style.borderColor = '#ccc';
-                });
+                resetDropZones();
                 updateFormatVisibility();
 
                 loadRecentUploads();
@@ -498,11 +529,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.error("Upload/Update failed:", error);
                 showToast("Operation failed. Please try again.", "error");
             } finally {
-                // Because we used 'return' earlier, this block safely resets the UI 
-                // even if the upload was cancelled due to a duplicate!
                 submitBtn.classList.remove('uploading');
                 submitBtn.disabled = false;
-                submitBtn.innerText = "Publish to Reading Corner"; // Default back to original
+                submitBtn.innerText = editingDocId ? "Publish Changes" : "Publish to Reading Corner";
                 submitBtn.style.background = originalBg || '';
             }
         });

@@ -40,48 +40,87 @@ document.addEventListener("DOMContentLoaded", () => {
         }, slideInterval);
     }
 
-    // --- TACTILE RIPPLE EFFECT ---
-    function createRipple(event) {
-        const element = event.currentTarget;
+    // --- TACTILE RIPPLE EFFECT (delegated so dynamically rendered cards also work) ---
+    function createRipple(event, targetEl) {
+        const element = targetEl || event.currentTarget;
+        if (!element) return;
+        element.classList.add('ripple-parent');
         const circle = document.createElement("span");
-        
+
         const diameter = Math.max(element.clientWidth, element.clientHeight);
         const radius = diameter / 2;
-
         const rect = element.getBoundingClientRect();
-        
-        // Support for both mouse clicks and mobile touches
-        const clientX = event.clientX || (event.touches && event.touches[0].clientX);
-        const clientY = event.clientY || (event.touches && event.touches[0].clientY);
+
+        const clientX = event.clientX !== undefined ? event.clientX : (event.touches && event.touches[0] ? event.touches[0].clientX : rect.left + radius);
+        const clientY = event.clientY !== undefined ? event.clientY : (event.touches && event.touches[0] ? event.touches[0].clientY : rect.top + radius);
 
         circle.style.width = circle.style.height = `${diameter}px`;
         circle.style.left = `${clientX - rect.left - radius}px`;
         circle.style.top = `${clientY - rect.top - radius}px`;
         circle.classList.add("ripple");
 
-        // Remove any existing ripples to prevent lag on rapid taps
         const existingRipple = element.querySelector(".ripple");
         if (existingRipple) {
             existingRipple.remove();
         }
 
         element.appendChild(circle);
-        
-        // Clean up the DOM after the animation finishes
         setTimeout(() => circle.remove(), 600);
     }
 
-    // Attach the ripple to all buttons, cards, and navigation links
-    const interactiveElements = document.querySelectorAll('.cta-button, .library-card, .nav-links a');
-    interactiveElements.forEach(el => {
-        el.classList.add('ripple-parent');
-        el.addEventListener('mousedown', createRipple); // Desktop
-        el.addEventListener('touchstart', createRipple, { passive: true }); // Mobile
+    const rippleSelector = '.cta-button, .library-card, .nav-links a, .beta-ui-toggle';
+    document.addEventListener('mousedown', (e) => {
+        const target = e.target.closest(rippleSelector);
+        if (target) createRipple(e, target);
     });
+    document.addEventListener('touchstart', (e) => {
+        const target = e.target.closest(rippleSelector);
+        if (target) createRipple(e, target);
+    }, { passive: true });
+
+    // --- ACCESSIBLE MOBILE NAVIGATION DRAWER ---
+    initMobileNavMenu();
 
     // --- GLACIER HORIZON BETA UI SWITCHER & LIVING BACKDROP ---
-    initBetaUiExperience(createRipple);
+    initBetaUiExperience();
 });
+
+function initMobileNavMenu() {
+    const navbar = document.querySelector('.navbar');
+    const toggleBtn = document.querySelector('.nav-toggle-label');
+    const navLinks = document.querySelector('.nav-links');
+    if (!navbar || !toggleBtn || !navLinks) return;
+
+    function setOpen(open) {
+        navbar.classList.toggle('menu-open', open);
+        toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = navbar.classList.contains('menu-open');
+        setOpen(!isOpen);
+    });
+
+    navLinks.addEventListener('click', (e) => {
+        if (e.target.closest('a')) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (navbar.classList.contains('menu-open') && !navbar.contains(e.target)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && navbar.classList.contains('menu-open')) {
+            setOpen(false);
+            toggleBtn.focus();
+        }
+    });
+}
 
 function initBetaUiExperience(createRipple) {
     const STORAGE_KEY = 'pp_ui_theme';

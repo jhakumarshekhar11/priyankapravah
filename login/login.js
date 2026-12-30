@@ -76,12 +76,16 @@ document.addEventListener('DOMContentLoaded', () => {
             toggle.classList.remove('phone-active');
             tabEmail.classList.add('active');
             tabPhone.classList.remove('active');
+            tabEmail.setAttribute('aria-selected', 'true');
+            tabPhone.setAttribute('aria-selected', 'false');
             panelEmail.classList.add('active');
             panelPhone.classList.remove('active');
         } else {
             toggle.classList.add('phone-active');
             tabPhone.classList.add('active');
             tabEmail.classList.remove('active');
+            tabPhone.setAttribute('aria-selected', 'true');
+            tabEmail.setAttribute('aria-selected', 'false');
             panelPhone.classList.add('active');
             panelEmail.classList.remove('active');
             // Initialise reCAPTCHA the first time phone panel is opened

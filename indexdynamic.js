@@ -5,6 +5,15 @@ document.addEventListener('DOMContentLoaded', () => {
     loadHomePageData();
 });
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function loadHomePageData() {
     const marqueeContainer = document.getElementById('dynamic-marquee');
     const latestReleaseContainer = document.getElementById('latest-release-container');
@@ -50,7 +59,7 @@ async function loadHomePageData() {
 
         // 4. RENDER REAL DATA
         const publications = [];
-        querySnapshot.forEach(doc => publications.push(doc.data()));
+        querySnapshot.forEach(docSnap => publications.push({ id: docSnap.id, ...docSnap.data() }));
 
         // The very first item in the array is the newest one!
         // These functions will automatically overwrite the skeleton HTML with the real books.
@@ -67,13 +76,16 @@ async function loadHomePageData() {
 
 function renderLatestRelease(latestPub) {
     const container = document.getElementById('latest-release-container');
-    
-    const dateText = latestPub.publishDate || "Recently Published";
-    const descText = latestPub.description || "Dive into this beautiful collection of poetry in the Reading Corner.";
-    
+    if (!container) return;
+
+    const dateText = escapeHtml(latestPub.publishDate || "Recently Published");
+    const descText = escapeHtml(latestPub.description || "Dive into this beautiful collection of poetry in the Reading Corner.");
+    const titleText = escapeHtml(latestPub.title || "Untitled Publication");
+    const readLink = `/rcorner/index.html?book=${encodeURIComponent(latestPub.id)}`;
+
     // Using 'contain' here to fix the zoom issue on the homepage too!
     const bgStyle = latestPub.coverImageUrl 
-        ? `background: url('${latestPub.coverImageUrl}') center/contain no-repeat; background-color: #f4f0f5;` 
+        ? `background: url('${encodeURI(latestPub.coverImageUrl)}') center/contain no-repeat; background-color: #f4f0f5;` 
         : `background: linear-gradient(45deg, var(--berry-magenta), var(--royal-purple));`;
 
     container.innerHTML = `
@@ -81,10 +93,10 @@ function renderLatestRelease(latestPub) {
         <div class="recent-card">
             <div class="recent-cover" style="${bgStyle}"></div>
             <div class="recent-details">
-                <h3>${latestPub.title}</h3>
+                <h3>${titleText}</h3>
                 <p class="pub-date">Published: ${dateText}</p>
                 <p class="pub-desc">${descText}</p>
-                <a href="https://priyankapravah.live/rcorner/" class="cta-button outline-cta">Read Now</a>
+                <a href="${readLink}" class="cta-button outline-cta">Read Now</a>
             </div>
         </div>
     `;
@@ -92,37 +104,32 @@ function renderLatestRelease(latestPub) {
 
 function renderMarquee(pubs) {
     const track = document.getElementById('dynamic-marquee');
+    if (!track) return;
     track.innerHTML = ''; 
 
-    // MARQUEE MAGIC: If there are only 1 or 2 books, the marquee will look empty.
-    // We duplicate the array until we have at least 6 items to fill the screen width.
+    // MARQUEE MAGIC: If there are only 1 or 2 books, duplicate until we fill the viewport smoothly.
     let displayPubs = [...pubs];
     while (displayPubs.length < 6 && displayPubs.length > 0) {
         displayPubs = displayPubs.concat(pubs); 
     }
 
-    let htmlString = '';
-    displayPubs.forEach(pub => {
-        // Using 'contain' here for the scrolling covers
+    const buildCards = (isDuplicate) => displayPubs.map(pub => {
+        const titleText = escapeHtml(pub.title || 'Untitled');
+        const href = `/rcorner/index.html?book=${encodeURIComponent(pub.id)}`;
         const bgStyle = pub.coverImageUrl 
-            ? `background: url('${pub.coverImageUrl}') center/contain no-repeat; background-color: #f4f0f5;` 
+            ? `background: url('${encodeURI(pub.coverImageUrl)}') center/contain no-repeat; background-color: #f4f0f5;` 
             : `background: linear-gradient(135deg, var(--soft-amethyst), var(--royal-purple));`;
+        const a11yAttrs = isDuplicate ? ' tabindex="-1" aria-hidden="true"' : '';
 
-        htmlString += `
-        <div class="pub-card">
+        return `
+        <a href="${href}" class="pub-card"${a11yAttrs}>
             <div class="pub-cover" style="${bgStyle}"></div>
-            <h3>${pub.title}</h3>
-        </div>`;
-    });
+            <h3>${titleText}</h3>
+        </a>`;
+    }).join('');
 
-    // To make the infinite scroll CSS animation work seamlessly, 
-    // we must put TWO identical copies of the list inside the track.
-    track.innerHTML = htmlString + htmlString;
-
-    // Dynamically adjust the track width based on how many items we injected
-    const totalItems = displayPubs.length * 2;
-    track.style.width = `calc(250px * ${totalItems})`;
-    
-    // Adjust animation speed so it doesn't go too fast if there are lots of books
-    track.style.animationDuration = `${totalItems * 3}s`;
+    // Two identical copies inside a max-content flex track allow seamless -50% CSS translation
+    track.innerHTML = buildCards(false) + buildCards(true);
+    track.style.width = '';
+    track.style.animationDuration = `${Math.max(20, displayPubs.length * 4)}s`;
 }

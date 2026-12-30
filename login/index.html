@@ -10,7 +10,7 @@
     <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-icon-180x180.png" />
     <link
         href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:wght@300;400;500;600&display=swap"
         rel="stylesheet" />
@@ -36,7 +36,7 @@
             font-family: var(--font-body);
             font-size: 0.88rem;
             font-weight: 500;
-            color: #888;
+            color: #6B5B7B;
             cursor: pointer;
             transition: color 0.25s ease;
             position: relative;
@@ -57,7 +57,7 @@
         }
 
         .auth-method-toggle.phone-active .toggle-indicator {
-            transform: translateX(calc(100% + 4px));
+            transform: translateX(100%);
         }
 
         .auth-method-toggle button.active {
@@ -81,13 +81,15 @@
         .phone-row {
             display: flex;
             gap: 0.6rem;
+            width: 100%;
+            min-width: 0;
         }
 
         .country-code-select {
-            width: 110px;
+            width: 106px;
             flex-shrink: 0;
             padding: 0.8rem 0.6rem;
-            border: 1px solid #ddd;
+            border: 1.5px solid #E8E0F0;
             border-radius: 8px;
             font-family: var(--font-body);
             font-size: 0.95rem;
@@ -104,7 +106,6 @@
         }
 
         .country-code-select:focus {
-            outline: none;
             border-color: var(--berry-magenta);
             background-color: var(--crisp-white);
             box-shadow: 0 0 0 3px rgba(194, 26, 92, 0.1);
@@ -112,8 +113,30 @@
 
         .phone-row .input-group {
             flex: 1;
+            min-width: 0;
             margin-bottom: 0;
         }
+
+        /* Keep invisible reCAPTCHA badge from obscuring mobile UI & toast */
+        .grecaptcha-badge {
+            visibility: hidden !important;
+        }
+
+        .recaptcha-note {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            text-align: center;
+            margin: 0.65rem 0 1rem;
+            line-height: 1.45;
+        }
+
+        .recaptcha-note a {
+            color: var(--berry-magenta);
+            text-decoration: underline;
+        }
+
+        html[data-ui="beta"] .recaptcha-note { color: var(--gh-text-muted); }
+        html[data-ui="beta"] .recaptcha-note a { color: var(--gh-mint); }
 
         /* ── OTP Step ───────────────────────────────────────── */
         #otp-step { display: none; }
@@ -121,7 +144,7 @@
 
         .otp-hint {
             font-size: 0.85rem;
-            color: #777;
+            color: #6B5B7B;
             margin-bottom: 1.4rem;
             line-height: 1.5;
         }
@@ -129,18 +152,19 @@
 
         .otp-inputs {
             display: flex;
-            gap: 0.5rem;
+            gap: 0.45rem;
             justify-content: center;
             margin-bottom: 1.4rem;
         }
 
         .otp-inputs input {
             width: 44px;
+            max-width: 15%;
             height: 52px;
             text-align: center;
             font-size: 1.3rem;
             font-weight: 600;
-            border: 1px solid #ddd;
+            border: 1.5px solid #E8E0F0;
             border-radius: 8px;
             font-family: var(--font-body);
             background-color: #fcfcfc;
@@ -150,7 +174,6 @@
         }
 
         .otp-inputs input:focus {
-            outline: none;
             border-color: var(--berry-magenta);
             background-color: var(--crisp-white);
             box-shadow: 0 0 0 3px rgba(194, 26, 92, 0.1);
@@ -164,14 +187,14 @@
         .resend-row {
             text-align: center;
             font-size: 0.85rem;
-            color: #888;
+            color: #6B5B7B;
             margin-bottom: 1.2rem;
         }
 
         #resend-btn {
             background: none;
             border: none;
-            color: var(--elegant-gold);
+            color: #946A1B;
             font-family: var(--font-body);
             font-size: 0.85rem;
             font-weight: 600;
@@ -181,27 +204,28 @@
         }
 
         #resend-btn:hover { color: var(--berry-magenta); }
-        #resend-btn:disabled { color: #bbb; cursor: not-allowed; }
+        #resend-btn:disabled { color: #9A8EA6; cursor: not-allowed; }
 
         .back-link {
             display: inline-flex;
             align-items: center;
             gap: 0.3rem;
             font-size: 0.85rem;
-            color: var(--soft-amethyst);
+            color: var(--royal-purple);
             cursor: pointer;
             margin-bottom: 1.2rem;
             transition: color 0.2s;
             background: none;
             border: none;
             font-family: var(--font-body);
-            padding: 0;
+            padding: 0.25rem 0;
         }
-        .back-link:hover { color: var(--royal-purple); }
+        .back-link:hover { color: var(--berry-magenta); }
 
         /* ── Password Eye Toggle ────────────────────────────── */
         .password-wrapper {
             position: relative;
+            width: 100%;
         }
 
         .password-wrapper input {
@@ -210,26 +234,26 @@
 
         .eye-btn {
             position: absolute;
-            right: 0.9rem;
+            right: 0.55rem;
             top: 50%;
             transform: translateY(-50%);
             background: none;
             border: none;
             cursor: pointer;
-            color: #aaa;
-            padding: 0;
+            color: #6B5B7B;
+            padding: 0.45rem;
             display: flex;
             align-items: center;
             transition: color 0.2s;
+            border-radius: 6px;
         }
 
-        .eye-btn:hover { color: var(--soft-amethyst); }
+        .eye-btn:hover { color: var(--berry-magenta); }
 
         /* ── reCAPTCHA container ─────────────────────────────── */
         #recaptcha-container {
             display: flex;
             justify-content: center;
-            margin-bottom: 1.2rem;
         }
 
         /* ── Loading state on buttons ───────────────────────── */
@@ -257,7 +281,7 @@
         /* ── Decorative script above card ───────────────────── */
         .auth-script-label {
             font-family: var(--font-script, 'Great Vibes', cursive);
-            color: var(--elegant-gold);
+            color: #9A6F1C;
             font-size: 2rem;
             text-align: center;
             display: block;
@@ -270,12 +294,11 @@
 
     <nav class="navbar">
         <div class="nav-container">
-            <a href="https://priyankapravah.live/" class="brand-logo">
+            <a href="/" class="brand-logo">
                 <span class="brand-primary">Priyanka</span><span class="brand-secondary">Pravah</span>
             </a>
-            <input type="checkbox" id="nav-toggle" class="nav-toggle" />
-            <label for="nav-toggle" class="nav-toggle-label"><span></span></label>
-            <ul class="nav-links">
+            <button type="button" class="nav-toggle-label" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav"><span></span></button>
+            <ul class="nav-links" id="primary-nav">
                 <li><a href="/about/">About</a></li>
                 <li><a href="/rcorner/">Reading Corner</a></li>
                 <li id="nav-admin" class="hidden"><a href="/admin/">Admin</a></li>
@@ -300,7 +323,7 @@
 
             <!-- Google SSO -->
             <button class="google-btn" id="google-signin-btn" type="button">
-                <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+                <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <g transform="matrix(1, 0, 0, 1, 27.009001, -39.238998)">
                         <path fill="#4285F4" d="M -3.264 51.509 C -3.264 50.719 -3.334 49.969 -3.454 49.239 L -14.754 49.239 L -14.754 53.749 L -8.284 53.749 C -8.574 55.229 -9.424 56.479 -10.684 57.329 L -10.684 60.329 L -6.824 60.329 C -4.564 58.239 -3.264 55.159 -3.264 51.509 Z" />
                         <path fill="#34A853" d="M -14.754 63.239 C -11.514 63.239 -8.804 62.159 -6.824 60.329 L -10.684 57.329 C -11.764 58.049 -13.134 58.489 -14.754 58.489 C -17.884 58.489 -20.534 56.379 -21.484 53.529 L -25.464 53.529 L -25.464 56.619 C -23.494 60.539 -19.444 63.239 -14.754 63.239 Z" />
@@ -314,10 +337,10 @@
             <div class="auth-divider"><span>or sign in with</span></div>
 
             <!-- Method Toggle -->
-            <div class="auth-method-toggle" id="method-toggle">
+            <div class="auth-method-toggle" id="method-toggle" role="tablist" aria-label="Sign-in method">
                 <div class="toggle-indicator"></div>
-                <button type="button" id="tab-email" class="active">Email & Password</button>
-                <button type="button" id="tab-phone">Phone Number</button>
+                <button type="button" id="tab-email" class="active" role="tab" aria-selected="true">Email &amp; Password</button>
+                <button type="button" id="tab-phone" role="tab" aria-selected="false">Phone Number</button>
             </div>
 
             <!-- ═══════════════ EMAIL PANEL ═══════════════ -->
@@ -364,7 +387,7 @@
                 <div id="phone-step">
                     <form id="phone-form" novalidate>
                         <div class="input-group">
-                            <label>Phone Number</label>
+                            <label for="phone-number">Phone Number</label>
                             <div class="phone-row">
                                 <select class="country-code-select" id="country-code" aria-label="Country code">
                                     <option value="+91">🇮🇳 +91</option>
@@ -387,6 +410,11 @@
 
                         <!-- Firebase invisible reCAPTCHA mounts here -->
                         <div id="recaptcha-container"></div>
+                        <p class="recaptcha-note">
+                            Protected by reCAPTCHA — Google
+                            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy</a> &amp;
+                            <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms</a> apply.
+                        </p>
 
                         <button type="submit" class="cta-button primary-cta full-width">Send OTP</button>
                     </form>
@@ -441,22 +469,24 @@
                     <div class="footer-group">
                         <h4>Quick Links</h4>
                         <ul>
-                            <li><a href="https://priyankapravah.live/">Home</a></li>
+                            <li><a href="/">Home</a></li>
                             <li><a href="/about/">About the Author</a></li>
                             <li><a href="/rcorner/">Reading Corner</a></li>
+                            <li><a href="/privacypolicy/">Privacy Policy</a></li>
+                            <li><a href="/terms/">Terms of Service</a></li>
                         </ul>
                     </div>
                 </div>
                 <div class="footer-right">
                     <h4>Connect</h4>
                     <div class="social-icons">
-                        <a href="https://www.facebook.com/share/1B7LWCbGLV/" class="social-icon" title="Facebook">
+                        <a href="https://www.facebook.com/share/1B7LWCbGLV/" class="social-icon" title="Facebook" aria-label="Facebook">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
                         </a>
-                        <a href="https://www.instagram.com/parwazpublications_1?igsh=aXZwMnU2bTFwM3N6" class="social-icon" title="Instagram">
+                        <a href="https://www.instagram.com/parwazpublications_1?igsh=aXZwMnU2bTFwM3N6" class="social-icon" title="Instagram" aria-label="Instagram">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
                         </a>
-                        <a href="https://chat.whatsapp.com/BrUJeICtbyjE7dLFikLbi4?mlu=0&s=cl&p=a" class="social-icon" title="WhatsApp">
+                        <a href="https://chat.whatsapp.com/BrUJeICtbyjE7dLFikLbi4?mlu=0&s=cl&p=a" class="social-icon" title="WhatsApp" aria-label="WhatsApp">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                         </a>
                     </div>
