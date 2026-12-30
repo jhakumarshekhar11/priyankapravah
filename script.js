@@ -78,5 +78,218 @@ document.addEventListener("DOMContentLoaded", () => {
         el.addEventListener('mousedown', createRipple); // Desktop
         el.addEventListener('touchstart', createRipple, { passive: true }); // Mobile
     });
-    
+
+    // --- GLACIER HORIZON BETA UI SWITCHER & LIVING BACKDROP ---
+    initBetaUiExperience(createRipple);
 });
+
+function initBetaUiExperience(createRipple) {
+    const STORAGE_KEY = 'pp_ui_theme';
+    const root = document.documentElement;
+    const isBetaActive = () => root.getAttribute('data-ui') === 'beta';
+
+    function showUiToast(message) {
+        let container = document.getElementById('toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toast-container';
+            document.body.appendChild(container);
+        }
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerText = message;
+        container.appendChild(toast);
+        setTimeout(() => toast.classList.add('show'), 10);
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 2800);
+    }
+
+    function ensureBackdrop() {
+        let backdrop = document.getElementById('glacier-backdrop');
+        if (backdrop) return backdrop;
+
+        backdrop = document.createElement('div');
+        backdrop.id = 'glacier-backdrop';
+        backdrop.className = 'glacier-backdrop';
+        backdrop.setAttribute('aria-hidden', 'true');
+        backdrop.innerHTML = `
+            <div class="glacier-silk"></div>
+            <div class="glacier-orb orb-1"></div>
+            <div class="glacier-orb orb-2"></div>
+            <div class="glacier-orb orb-3"></div>
+            <div class="glacier-orbit orbit-a"></div>
+            <div class="glacier-orbit orbit-b"></div>
+            <svg class="glacier-waves" viewBox="0 0 1440 900" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="ghWaveMint" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#2EE6C5" stop-opacity="0" />
+                        <stop offset="38%" stop-color="#2EE6C5" stop-opacity="0.72" />
+                        <stop offset="72%" stop-color="#60A5FA" stop-opacity="0.58" />
+                        <stop offset="100%" stop-color="#FDBA74" stop-opacity="0" />
+                    </linearGradient>
+                    <linearGradient id="ghWavePeach" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#60A5FA" stop-opacity="0" />
+                        <stop offset="45%" stop-color="#FDBA74" stop-opacity="0.52" />
+                        <stop offset="80%" stop-color="#2EE6C5" stop-opacity="0.45" />
+                        <stop offset="100%" stop-color="#60A5FA" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                <path class="glacier-wave-path w1" stroke="url(#ghWaveMint)" d="M-60,520 C240,390 480,630 780,480 C1080,330 1240,560 1500,430" />
+                <path class="glacier-wave-path w2" stroke="url(#ghWavePeach)" d="M-60,600 C290,710 560,420 880,560 C1140,670 1280,470 1500,530" />
+                <path class="glacier-wave-path w3" stroke="url(#ghWaveMint)" d="M-60,310 C220,420 510,220 820,330 C1110,430 1270,250 1500,300" />
+                <path class="glacier-wave-path w4" stroke="url(#ghWavePeach)" d="M-60,740 C310,640 620,820 940,700 C1190,610 1320,760 1500,690" />
+            </svg>
+            <div class="glacier-motes">
+                <span class="glacier-mote" style="width:4px;height:4px;left:10%;bottom:8%;animation-delay:-1s;animation-duration:11s;"></span>
+                <span class="glacier-mote ice" style="width:5px;height:5px;left:22%;bottom:14%;animation-delay:-4s;animation-duration:14s;"></span>
+                <span class="glacier-mote peach" style="width:4px;height:4px;left:34%;bottom:6%;animation-delay:-7s;animation-duration:13s;"></span>
+                <span class="glacier-mote" style="width:6px;height:6px;left:46%;bottom:12%;animation-delay:-2.5s;animation-duration:15s;"></span>
+                <span class="glacier-mote ice" style="width:4px;height:4px;left:58%;bottom:9%;animation-delay:-9s;animation-duration:12s;"></span>
+                <span class="glacier-mote" style="width:5px;height:5px;left:69%;bottom:16%;animation-delay:-5.5s;animation-duration:16s;"></span>
+                <span class="glacier-mote peach" style="width:4px;height:4px;left:79%;bottom:11%;animation-delay:-3s;animation-duration:13.5s;"></span>
+                <span class="glacier-mote ice" style="width:5px;height:5px;left:89%;bottom:15%;animation-delay:-8s;animation-duration:14.5s;"></span>
+            </div>
+            <div class="glacier-cursor-glow"></div>
+        `;
+        document.body.prepend(backdrop);
+        return backdrop;
+    }
+
+    function injectSwitcherButton() {
+        const navContainer = document.querySelector('.navbar .nav-container');
+        if (!navContainer || document.getElementById('ui-beta-toggle')) return null;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'ui-beta-toggle';
+        btn.className = 'beta-ui-toggle ripple-parent';
+        btn.innerHTML = `
+            <span class="beta-dot" aria-hidden="true"></span>
+            <span class="beta-label-full"></span>
+            <span class="beta-label-short"></span>
+        `;
+
+        // Append after .nav-links and .nav-toggle-label; CSS order places it cleanly on mobile & desktop
+        navContainer.appendChild(btn);
+
+        if (typeof createRipple === 'function') {
+            btn.addEventListener('mousedown', createRipple);
+            btn.addEventListener('touchstart', createRipple, { passive: true });
+        }
+
+        return btn;
+    }
+
+    const switchBtn = injectSwitcherButton();
+
+    function syncButtonState() {
+        if (!switchBtn) return;
+        const beta = isBetaActive();
+        const fullLabel = switchBtn.querySelector('.beta-label-full');
+        const shortLabel = switchBtn.querySelector('.beta-label-short');
+
+        switchBtn.setAttribute('aria-pressed', beta ? 'true' : 'false');
+        switchBtn.title = beta
+            ? 'Currently using Glacier Horizon Beta UI — click to return to Classic UI'
+            : 'Switch to Glacier Horizon Beta UI';
+
+        if (fullLabel) {
+            fullLabel.textContent = beta ? 'Glacier Beta · Classic' : 'Try Beta UI';
+        }
+        if (shortLabel) {
+            shortLabel.textContent = beta ? 'Classic' : 'Beta UI';
+        }
+    }
+
+    function setUiMode(mode, notify = false) {
+        if (mode === 'beta') {
+            ensureBackdrop();
+            root.setAttribute('data-ui', 'beta');
+        } else {
+            root.removeAttribute('data-ui');
+        }
+        try {
+            localStorage.setItem(STORAGE_KEY, mode);
+        } catch (e) {
+            // Ignore storage errors
+        }
+        syncButtonState();
+        if (notify) {
+            showUiToast(
+                mode === 'beta'
+                    ? 'Switched to Glacier Horizon (Beta UI)'
+                    : 'Switched back to Classic UI'
+            );
+        }
+    }
+
+    // Initialize state
+    if (isBetaActive()) {
+        ensureBackdrop();
+    }
+    syncButtonState();
+
+    if (switchBtn) {
+        switchBtn.addEventListener('click', () => {
+            const nextMode = isBetaActive() ? 'classic' : 'beta';
+            setUiMode(nextMode, true);
+        });
+    }
+
+    // Interactive cursor glow & subtle scroll depth (runs only when Beta UI is active)
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!prefersReducedMotion) {
+        let rafPointerPending = false;
+        let lastX = '50%';
+        let lastY = '35%';
+
+        window.addEventListener('pointermove', (e) => {
+            if (!isBetaActive()) return;
+            const backdrop = document.getElementById('glacier-backdrop');
+            if (!backdrop) return;
+            lastX = `${((e.clientX / window.innerWidth) * 100).toFixed(1)}%`;
+            lastY = `${((e.clientY / window.innerHeight) * 100).toFixed(1)}%`;
+            if (!rafPointerPending) {
+                rafPointerPending = true;
+                requestAnimationFrame(() => {
+                    backdrop.style.setProperty('--glacier-mx', lastX);
+                    backdrop.style.setProperty('--glacier-my', lastY);
+                    rafPointerPending = false;
+                });
+            }
+        }, { passive: true });
+
+        let rafScrollPending = false;
+        window.addEventListener('scroll', () => {
+            if (!isBetaActive()) return;
+            const backdrop = document.getElementById('glacier-backdrop');
+            if (!backdrop) return;
+            if (!rafScrollPending) {
+                rafScrollPending = true;
+                requestAnimationFrame(() => {
+                    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                    const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+                    backdrop.style.setProperty('--glacier-scroll', progress.toFixed(3));
+                    rafScrollPending = false;
+                });
+            }
+        }, { passive: true });
+    }
+
+    // Calm backdrop automatically while reader / book / comment modals are open
+    const modalSelector = '.book-modal-overlay, .text-reader-overlay, .comments-modal-overlay, .confirm-modal-overlay';
+    function syncReadingCalmState() {
+        const anyOpen = Array.from(document.querySelectorAll(modalSelector)).some(el => el.classList.contains('active'));
+        document.body.classList.toggle('reading-calm', anyOpen);
+    }
+
+    const modalObserver = new MutationObserver(syncReadingCalmState);
+    modalObserver.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class']
+    });
+}
